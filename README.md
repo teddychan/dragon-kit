@@ -33,12 +33,14 @@ Modules:
   system-managed input method passes `includeQuit: false` instead — same spelling and same
   reason as `DragonAppMenu.Config.includeQuit` — which drops Quit ⌘Q while keeping the Edit and
   Window menus, because an IME's settings still need Cut/Copy/Paste and ⌘W.
-- **App Settings** — `DragonSettingsStore<Value>` (Codable persistence in a UserDefaults
-  suite) + `LoginItem` (launch at login via `SMAppService`). `load()` **migrates** a blob
-  written before the app's settings type gained a field, rather than resetting to defaults:
-  Swift's synthesized `Decodable` throws on a missing key, so a strict decode meant adding one
-  setting silently wiped every preference on upgrade. A blob that still can't be read is
-  preserved under `<key>.unreadable` instead of being dropped.
+- **App Settings** — `DragonSettingsStore<Value>` (Codable persistence in a UserDefaults suite) +
+  `LoginItem` (launch at login via `SMAppService`). `LoginItem.status` tells a registration
+  waiting for approval in System Settings › Login Items apart from none at all, and
+  `setEnabled(false)` withdraws either. `load()` **migrates** a blob written before the app's
+  settings type gained a field, rather than resetting to defaults: Swift's synthesized
+  `Decodable` throws on a missing key, so a strict decode meant adding one setting silently
+  wiped every preference on upgrade. A blob that still can't be read is preserved under
+  `<key>.unreadable` instead of being dropped.
 - **About** — `AboutContent` + `AboutPane` / `AboutSettingsPane`. **Fixed slots**: an app supplies
   URLs and proper nouns, and the kit assembles every row title, SF Symbol and ordering —
   `Website` / `Support on GitHub` / `Original project`\* / `Open-source licenses`, then a

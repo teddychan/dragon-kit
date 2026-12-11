@@ -14,6 +14,11 @@ nothing that already worked was taken away.
 
 ## Unreleased
 
+Turning off "launch at login" now also cancels a request that is still waiting for approval in
+System Settings › Login Items. Before, approving that request later started the app at login
+even though its own setting was off. Apps can also now see whether launch at login is on,
+waiting for approval, or off, so they can tell the user when approval is needed.
+
 Nobody using the apps will notice. Apps' tests can now check translated text in a chosen
 language without changing the language saved on the Mac running them:
 `LocalizationManager.shared.withLanguage(.en) { … }` switches for the duration of the block and
