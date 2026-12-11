@@ -19,10 +19,16 @@ System Settings › Login Items. Before, approving that request later started th
 even though its own setting was off. Apps can also now see whether launch at login is on,
 waiting for approval, or off, so they can tell the user when approval is needed.
 
-Nobody using the apps will notice. Apps' tests can now check translated text in a chosen
-language without changing the language saved on the Mac running them:
-`LocalizationManager.shared.withLanguage(.en) { … }` switches for the duration of the block and
-then switches back. Nothing already in use changed.
+Upgrading: an app that copies `LoginItem.isEnabled` into its toggle and calls `setEnabled` when
+the toggle changes will now cancel a pending request just by showing that toggle, because
+`isEnabled` is false while approval is pending. Set the toggle from `LoginItem.status` instead
+and count `.requiresApproval` as on. ClipMenu 2's General pane copies it today and changes with its
+bump to 4.6.0 ([clipmenu-2-macos#152](https://github.com/teddychan/clipmenu-2-macos/issues/152)).
+
+Apps' tests can now check translated text in a chosen language without changing the language
+saved on the Mac running them: `LocalizationManager.shared.withLanguage(.en) { … }` switches for
+the duration of the block and then switches back. Nobody using the apps will notice this one, and
+nothing already in use changed.
 
 ## 4.5.1 (2026-11-08)
 
