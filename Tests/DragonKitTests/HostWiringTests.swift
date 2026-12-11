@@ -176,6 +176,12 @@ import DragonKit
         _ = LanguagePicker(languages: [.en, .zhHans]) { _ in }
     }
 
+    /// An app's tests pin English through the public surface alone, the way display-control-macos
+    /// #57 needs to (dragon-kit #125); `LanguageOverrideTests` covers the behaviour.
+    @Test func aHostsTestsCanPinTheLanguageLResolves() {
+        #expect(LocalizationManager.shared.withLanguage(.en) { L("DragonKit.ok") } == "OK")
+    }
+
     /// The host supplies URLs and proper nouns; the kit assembles every row. `AboutCanonTests`
     /// pins the rows themselves — this only checks that a host's own values survive the trip,
     /// which is what a free-form `links`/`credits` array used to let five apps get wrong.

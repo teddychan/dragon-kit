@@ -12,6 +12,13 @@ nothing that already worked was taken away.
 
 ---
 
+## Unreleased
+
+Nobody using the apps will notice. Apps' tests can now check translated text in a chosen
+language without changing the language saved on the Mac running them:
+`LocalizationManager.shared.withLanguage(.en) { … }` switches for the duration of the block and
+then switches back. Nothing already in use changed.
+
 ## 4.5.1 (2026-11-08)
 
 Settings backups keep each app's files separate when several apps use the same folder.
