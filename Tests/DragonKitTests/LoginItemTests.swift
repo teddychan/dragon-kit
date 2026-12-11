@@ -58,7 +58,7 @@ struct LoginItemTests {
         #expect(service.calls == expected)
     }
 
-    @Test("a failing service is logged, not thrown",
+    @Test("a failing service does not throw out of setEnabled",
           arguments: [true, false])
     func failuresDoNotEscape(_ enabled: Bool) {
         // Compiles only because setEnabled is non-throwing; reaching the end is the assertion.
