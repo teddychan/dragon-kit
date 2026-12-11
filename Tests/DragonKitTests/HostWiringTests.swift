@@ -214,4 +214,21 @@ import DragonKit
         _ = pane.paneBody
     }
 
+    /// A host's launch-at-login toggle, from the plain import an app has: it can tell a
+    /// registration waiting for approval apart from none at all (#124) without importing
+    /// ServiceManagement. Type-checked, never called — calling it would touch the real login
+    /// item of the test runner.
+    @Test func aHostCanReadWhereItsLoginItemStands() {
+        let describe: () -> String = {
+            switch LoginItem.status {
+            case .enabled: "on"
+            case .requiresApproval: "waiting for approval"
+            case .notRegistered, .notFound: "off"
+            }
+        }
+        let toggle: (Bool) -> Void = LoginItem.setEnabled
+        let isOn: () -> Bool = { LoginItem.isEnabled }
+        #expect(Bool(true), "\(type(of: describe)) \(type(of: toggle)) \(type(of: isOn)) type-check")
+    }
+
 }

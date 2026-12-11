@@ -12,6 +12,13 @@ nothing that already worked was taken away.
 
 ---
 
+## Unreleased
+
+Turning off "launch at login" now also cancels a request that is still waiting for approval in
+System Settings › Login Items. Before, approving that request later started the app at login
+even though its own setting was off. Apps can also now see whether launch at login is on,
+waiting for approval, or off, so they can tell the user when approval is needed.
+
 ## 4.5.1 (2026-11-08)
 
 Settings backups keep each app's files separate when several apps use the same folder.
