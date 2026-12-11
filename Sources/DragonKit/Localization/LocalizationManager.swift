@@ -104,7 +104,10 @@ public final class LocalizationManager: ObservableObject {
     /// case — can observe the override or change it before it is restored. An `async` variant
     /// would suspend with the override live on a process-wide singleton, which is why there
     /// isn't one. Calling ``setLanguage(_:)`` inside `body` persists as usual, but the in-memory
-    /// selection is still restored to the previous one when `body` returns.
+    /// selection is still restored to the previous one when `body` returns. That includes a call
+    /// from an observer of the override's own notification, which is posted synchronously before
+    /// `body` runs: such an observer changes the language `body` sees, as it would after any
+    /// ``setLanguage(_:)``, so a test pinning a language should not install one.
     public func withLanguage<T>(_ language: DragonLanguage, _ body: () throws -> T) rethrows -> T {
         let previous = self.language
         applyLanguage(language)

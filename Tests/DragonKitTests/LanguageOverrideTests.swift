@@ -16,9 +16,12 @@ import Testing
         let before = UserDefaults.standard.object(forKey: Self.languageKey) as? String
         let previous = LocalizationManager.shared.language
 
-        let resolved = LocalizationManager.shared.withLanguage(.en) { L("DragonKit.cancel") }
+        let (resolved, savedDuringOverride) = LocalizationManager.shared.withLanguage(.en) {
+            (L("DragonKit.cancel"), UserDefaults.standard.object(forKey: Self.languageKey) as? String)
+        }
 
         #expect(resolved == "Cancel")
+        #expect(savedDuringOverride == before)
         #expect(LocalizationManager.shared.language == previous)
         #expect(UserDefaults.standard.object(forKey: Self.languageKey) as? String == before)
     }
@@ -32,12 +35,16 @@ import Testing
         let manager = LocalizationManager(defaults: defaults)
         let previous = manager.language
 
-        let cancel = manager.withLanguage(.ja) {
-            manager.localizedBundle(for: .module)
-                .localizedString(forKey: "DragonKit.cancel", value: nil, table: "DragonKit")
+        // Checked inside the scope too: a write of the override that the restore later undid
+        // would pass the check after it, yet a crash mid-body would leave it saved.
+        let (cancel, savedDuringOverride) = manager.withLanguage(.ja) {
+            (manager.localizedBundle(for: .module)
+                .localizedString(forKey: "DragonKit.cancel", value: nil, table: "DragonKit"),
+             defaults.object(forKey: Self.languageKey) as? String)
         }
 
         #expect(cancel == "キャンセル")
+        #expect(savedDuringOverride == saved)
         #expect(manager.language == previous)
         #expect(defaults.object(forKey: Self.languageKey) as? String == saved)
     }
