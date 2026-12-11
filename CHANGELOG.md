@@ -12,7 +12,7 @@ nothing that already worked was taken away.
 
 ---
 
-## Unreleased
+## 4.6.0 (2026-12-12)
 
 Turning off "launch at login" now also cancels a request that is still waiting for approval in
 System Settings › Login Items. Before, approving that request later started the app at login
