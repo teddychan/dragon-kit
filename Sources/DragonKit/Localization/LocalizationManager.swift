@@ -89,6 +89,29 @@ public final class LocalizationManager: ObservableObject {
         applyLanguage(newValue)
     }
 
+    /// Run `body` with ``L(_:table:)`` resolving `language`, then put the previous selection
+    /// back, even if `body` throws. Neither step writes `UserDefaults`, so the saved choice is
+    /// exactly as it was — the point of this entry over ``setLanguage(_:)``, which persists.
+    /// Observers are notified on both changes, as ``setLanguage(_:)`` notifies them.
+    ///
+    /// Exists for tests that assert exact copy: `L(_:)` follows the Mac's preferred language,
+    /// so an English assertion failed on a Mac set to another shipped language, and the only
+    /// way to pin it was `setLanguage(_:)`, which changed the test runner's saved language
+    /// (dragon-kit #125, display-control-macos #57).
+    ///
+    /// **Concurrency rule:** `body` is synchronous on purpose. It runs to completion on the main
+    /// actor, so no other main-actor work — another test's override, a parallel swift-testing
+    /// case — can observe the override or change it before it is restored. An `async` variant
+    /// would suspend with the override live on a process-wide singleton, which is why there
+    /// isn't one. Calling ``setLanguage(_:)`` inside `body` persists as usual, but the in-memory
+    /// selection is still restored to the previous one when `body` returns.
+    public func withLanguage<T>(_ language: DragonLanguage, _ body: () throws -> T) rethrows -> T {
+        let previous = self.language
+        applyLanguage(language)
+        defer { applyLanguage(previous) }
+        return try body()
+    }
+
     private func applyLanguage(_ newValue: DragonLanguage) {
         guard newValue != language else { return }
         bundleCache.removeAll()
