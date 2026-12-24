@@ -61,6 +61,9 @@ Modules:
   Settings, so polling in the background was pure TCC traffic nobody was looking at). The two
   kit factories supply localization keys, so their titles and details render in all 7
   languages; an app-supplied literal still works, because `L()` falls back to the key.
+  An app that needs a file from the user adds `PermissionFileRow`s through `fileRows:`: title,
+  line, state, a button and an optional second line. The kit opens no file window and knows no
+  path; the app does that in the button's `DragonAction`.
 - **Backup & Restore** — `DragonBackup` (snapshot/restore a UserDefaults suite) +
   `BackupSettingsPane` (`BackupConfig`). `writeBackupIfChanged` returns `.unchanged` rather
   than writing a duplicate when nothing has changed since the newest backup — the pane says so
@@ -96,6 +99,10 @@ Modules:
   `UninstallConfig.caskToken("token", ifBundleIs: releaseBundleID)` rather than passing it flat —
   a cask token is not bundle-scoped, so a re-id'd debug build's uninstall would otherwise remove
   the *release* app; the helper fails closed on a debug id, another app's id and a missing one.
+  An app that must undo something first passes an `UninstallStep` as `stepBeforeUninstalling:`.
+  It runs before anything is deleted. When it returns an `UninstallStepFailure`, nothing is
+  deleted and the user gets the app's message with the app's ways on: try again, uninstall
+  anyway, cancel.
 - **Updates** (`DragonKitUpdates`) — `DragonUpdater` (Sparkle wrapper) +
   `UpdatesSettingsPane`. `DragonUpdaterConfig` opts an app into Sparkle's gentle scheduled
   reminders and an `onUpdateFoundInBackground` callback (fires only for *scheduled* checks —

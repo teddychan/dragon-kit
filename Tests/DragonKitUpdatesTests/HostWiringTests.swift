@@ -87,4 +87,42 @@ import DragonKitUpdates
         _ = SettingsShell(appName: appName, panes: panes, selection: .constant("updates"))
         _ = ManagedSettingsShell(appName: appName, panes: panes)
     }
+
+    /// A file row and a step before uninstalling, from the plain import an app has. The panes
+    /// built without either are above, unchanged: that is what keeps the new parameters optional.
+    @Test func aHostCanAddFileRowsAndAStepBeforeUninstalling() async throws {
+        var isAllowed = false
+        let allow = DragonAction(title: "Allow…") { isAllowed = true }
+        let row: @MainActor () -> PermissionFileRow = {
+            PermissionFileRow(
+                id: "switches", title: "Menu bar switches", detail: "Lets the app hide icons.",
+                isAllowed: isAllowed, button: isAllowed ? nil : allow,
+                extraLine: PermissionFileRow.ExtraLine(
+                    title: "Order before the app changed it", detail: "Saved 25 December",
+                    button: DragonAction(title: "Put Back…") {}
+                )
+            )
+        }
+        let step = UninstallStep(checklistItem: "Turn the switches back on") {
+            isAllowed ? nil : UninstallStepFailure(
+                title: "Couldn't turn the switches back on",
+                message: "Nothing was deleted.",
+                tryAgain: allow,
+                uninstallAnyway: DragonAction(title: "Uninstall Anyway") {},
+                cancelTitle: "Cancel"
+            )
+        }
+        let permissions = PermissionsSettingsPane(permissions: [.accessibility()], fileRows: { [row()] })
+        let uninstall = UninstallSettingsPane(config: UninstallConfig(
+            appName: appName, bundleID: "com.example.hostapp", checklistItems: ["The app"],
+            stepBeforeUninstalling: step
+        ))
+        #expect([AnySettingsPane(permissions), AnySettingsPane(uninstall)].map(\.id) == ["permissions", "uninstall"])
+
+        #expect(row().button != nil)
+        let failure = try #require(await step.run())
+        await failure.tryAgain?.perform()
+        #expect(await step.run() == nil)
+        #expect(row().button == nil)
+    }
 }
