@@ -3,19 +3,28 @@ import Combine
 import SwiftUI
 
 /// Renders an app-supplied list of ``DragonPermission``s: per-permission status, a Request
-/// and/or "Open System Settings" button, and a manual Refresh. Status re-checks about once
-/// a second *while the app is active*, plus immediately on becoming active, so it updates
-/// after the user grants access in System Settings. Generalized from ice-2's hardcoded
-/// permissions pane.
+/// and/or "Open System Settings" button, any ``PermissionFileRow``s, and a manual Refresh.
+/// Status re-checks about once a second *while the app is active*, plus immediately on becoming
+/// active, so it updates after the user grants access in System Settings. Generalized from
+/// ice-2's hardcoded permissions pane.
 public struct PermissionsPane: View {
     private let permissions: [DragonPermission]
+    private let fileRows: @MainActor () -> [PermissionFileRow]
 
-    public init(permissions: [DragonPermission]) {
+    /// - Parameter fileRows: Rows for files the app needs access to, shown below the permissions.
+    ///   A closure rather than an array because the app's answer changes: it is asked again after
+    ///   a row's action returns, on Refresh, on becoming active, and about once a second while the
+    ///   app is active. So answer from state the app already holds; don't open the file here.
+    public init(
+        permissions: [DragonPermission],
+        fileRows: @escaping @MainActor () -> [PermissionFileRow] = { [] }
+    ) {
         self.permissions = permissions
+        self.fileRows = fileRows
     }
 
     public var body: some View {
-        PermissionsPaneView(permissions: permissions)
+        PermissionsPaneView(permissions: permissions, fileRows: fileRows)
     }
 
     /// Every permission's current status, keyed by ``DragonPermission/id``. Each entry is a
@@ -30,6 +39,7 @@ public struct PermissionsPane: View {
 
 private struct PermissionsPaneView: View {
     let permissions: [DragonPermission]
+    let fileRows: @MainActor () -> [PermissionFileRow]
 
     /// Cached status per ``DragonPermission/id``; only ``refreshStatuses()`` writes it.
     ///
@@ -42,9 +52,16 @@ private struct PermissionsPaneView: View {
     /// settings window keeps the hosting controller (and this view) alive.
     @State private var statuses: [String: Bool]
 
+    /// What the file rows said when last asked. ``refreshStatuses()`` compares against it, so the
+    /// pane redraws when an answer changed and at no other time. The rows drawn come from
+    /// `fileRows` itself: a kept row would keep an old action too.
+    @State private var fileRowTexts: [[String?]]
+
     @MainActor
-    init(permissions: [DragonPermission]) {
+    init(permissions: [DragonPermission], fileRows: @escaping @MainActor () -> [PermissionFileRow]) {
         self.permissions = permissions
+        self.fileRows = fileRows
+        _fileRowTexts = State(initialValue: fileRows().map(\.shownContent))
         // Seed from live values: `.task` only runs after the first render, so without this
         // the pane would flash a red "Not granted" for an already-granted permission.
         _statuses = State(initialValue: PermissionsPane.currentStatuses(of: permissions))
@@ -56,6 +73,17 @@ private struct PermissionsPaneView: View {
                 DragonSection(LocalizedStringKey(L(permission.title))) {
                     statusRow(permission)
                     actionRow(permission)
+                }
+            }
+            // Read, or SwiftUI would not redraw the rows when it changes.
+            let _ = fileRowTexts
+            ForEach(fileRows()) { row in
+                DragonSection {
+                    Text(verbatim: row.title)
+                } content: {
+                    fileStatusRow(row)
+                    if let button = row.button { appButton(button, about: row.title) }
+                    if let line = row.extraLine { extraLineRow(line) }
                 }
             }
             DragonSection {
@@ -74,21 +102,51 @@ private struct PermissionsPaneView: View {
 
     @ViewBuilder
     private func statusRow(_ permission: DragonPermission) -> some View {
-        let granted = statuses[permission.id] ?? false
+        statusLabel(granted: statuses[permission.id] ?? false)
+            .dragonAnnotation {
+                VStack(alignment: .leading, spacing: 2) {
+                    // `Text(String)` is verbatim — it does no table lookup — so the kit's own
+                    // detail lines rendered in English in all seven languages until `L()` was
+                    // put back in front of them.
+                    ForEach(permission.details, id: \.self) { Text(L($0)) }
+                }
+            }
+    }
+
+    private func statusLabel(granted: Bool) -> some View {
         HStack {
             Image(systemName: granted ? "checkmark.circle.fill" : "xmark.circle.fill")
                 .foregroundStyle(granted ? Color.green : Color.red)
             Text(granted ? L("DragonKit.permissions.granted") : L("DragonKit.permissions.notGranted"))
             Spacer()
         }
-        .dragonAnnotation {
-            VStack(alignment: .leading, spacing: 2) {
-                // `Text(String)` is verbatim — it does no table lookup — so the kit's own
-                // detail lines rendered in English in all seven languages until `L()` was
-                // put back in front of them.
-                ForEach(permission.details, id: \.self) { Text(L($0)) }
-            }
+    }
+
+    private func fileStatusRow(_ row: PermissionFileRow) -> some View {
+        statusLabel(granted: row.isAllowed)
+            .dragonAnnotation { Text(verbatim: row.detail) }
+    }
+
+    private func extraLineRow(_ line: PermissionFileRow.ExtraLine) -> some View {
+        HStack {
+            Text(verbatim: line.title)
+                .dragonAnnotation { Text(verbatim: line.detail) }
+            appButton(line.button, about: line.title)
         }
+    }
+
+    /// `subject` is the hint, because several rows can each have an "Allow…" and VoiceOver reads a
+    /// button without the row it stands in.
+    private func appButton(_ button: DragonAction, about subject: String) -> some View {
+        Button {
+            Task {
+                await button.perform()
+                refreshStatuses()
+            }
+        } label: {
+            Text(verbatim: button.title)
+        }
+        .accessibilityHint(Text(verbatim: subject))
     }
 
     @ViewBuilder
@@ -121,6 +179,8 @@ private struct PermissionsPaneView: View {
     private func refreshStatuses() {
         let latest = PermissionsPane.currentStatuses(of: permissions)
         if latest != statuses { statuses = latest }
+        let latestTexts = fileRows().map(\.shownContent)
+        if latestTexts != fileRowTexts { fileRowTexts = latestTexts }
     }
 }
 
@@ -131,10 +191,17 @@ public struct PermissionsSettingsPane: SettingsPane {
     public let title = "DragonKit.pane.permissions"
     public let systemImage = "lock.shield"
     private let permissions: [DragonPermission]
+    private let fileRows: @MainActor () -> [PermissionFileRow]
 
-    public init(permissions: [DragonPermission]) {
+    /// - Parameter fileRows: Rows for files the app needs access to, shown below the permissions.
+    ///   See ``PermissionsPane/init(permissions:fileRows:)``.
+    public init(
+        permissions: [DragonPermission],
+        fileRows: @escaping @MainActor () -> [PermissionFileRow] = { [] }
+    ) {
         self.permissions = permissions
+        self.fileRows = fileRows
     }
 
-    public var paneBody: some View { PermissionsPane(permissions: permissions) }
+    public var paneBody: some View { PermissionsPane(permissions: permissions, fileRows: fileRows) }
 }
