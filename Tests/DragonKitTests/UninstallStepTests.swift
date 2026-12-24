@@ -35,6 +35,16 @@ import Testing
             }
         }
 
+        /// ``step``, with what the app does when the uninstall stops after it.
+        var stoppableStep: UninstallStep {
+            UninstallStep(run: step.run, onStopped: { [self] in
+                await Task.yield()
+                // Still busy, or a second click could run the step while this undoes it.
+                let isBusy = UninstallActivity.shared.bundleIDs.contains(bundleID)
+                events.append(isBusy ? "stopped" : "stopped too late")
+            })
+        }
+
         func start(step: UninstallStep?) {
             DragonUninstaller.run(
                 config: UninstallConfig(
@@ -150,6 +160,60 @@ import Testing
         await run.settle()
         #expect(run.events == ["step", "ask", "blocked"])
         #expect(run.fileExists)
+    }
+
+    @Test func cancellingTellsTheAppOnceThatTheUninstallStopped() async throws {
+        let run = try Run()
+        run.failures = [run.failure(), run.failure()]
+        run.choices = [.tryAgain, .cancel]
+        run.start(step: run.stoppableStep)
+        await run.settle()
+        #expect(run.events == ["step", "ask", "allow", "step", "ask", "stopped"])
+        #expect(run.fileExists)
+    }
+
+    /// Whether the step succeeded or the user went on without it. The app hears it before the
+    /// message, which stays open until someone closes it.
+    @Test(arguments: [false, true])
+    func aBlockAfterTheStepTellsTheAppOnceThatTheUninstallStopped(stepFails: Bool) async throws {
+        let run = try Run()
+        run.failures = stepFails ? [run.failure()] : []
+        run.choices = [.uninstallAnyway]
+        run.preflights = [.proceed, .identityUnverified]
+        run.start(step: run.stoppableStep)
+        await run.settle()
+        #expect(run.events == (stepFails ? ["step", "ask"] : ["step"]) + ["stopped", "blocked"])
+        #expect(run.fileExists)
+    }
+
+    @Test func anUninstallThatGoesOnNeverTellsTheAppItStopped() async throws {
+        let succeeds = try Run()
+        succeeds.start(step: succeeds.stoppableStep)
+        await succeeds.settle()
+        #expect(succeeds.events == ["step"] + Self.uninstalled)
+
+        let triesAgain = try Run()
+        triesAgain.failures = [triesAgain.failure()]
+        triesAgain.choices = [.tryAgain]
+        triesAgain.start(step: triesAgain.stoppableStep)
+        await triesAgain.settle()
+        #expect(triesAgain.events == ["step", "ask", "allow", "step"] + Self.uninstalled)
+
+        let goesOnAnyway = try Run()
+        goesOnAnyway.failures = [goesOnAnyway.failure()]
+        goesOnAnyway.choices = [.uninstallAnyway]
+        goesOnAnyway.start(step: goesOnAnyway.stoppableStep)
+        await goesOnAnyway.settle()
+        #expect(goesOnAnyway.events == ["step", "ask", "delete the record"] + Self.uninstalled)
+    }
+
+    /// Nothing ran, so there is nothing to put back.
+    @Test func aBlockBeforeTheStepTellsTheAppNothing() async throws {
+        let run = try Run()
+        run.preflights = [.identityUnverified]
+        run.start(step: run.stoppableStep)
+        await run.settle()
+        #expect(run.events == ["blocked"])
     }
 
     @Test func aSecondClickWhileTheStepRunsStartsNothing() async throws {

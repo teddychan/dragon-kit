@@ -102,7 +102,8 @@ Modules:
   An app that must undo something first passes an `UninstallStep` as `stepBeforeUninstalling:`.
   It runs before anything is deleted. When it returns an `UninstallStepFailure`, nothing is
   deleted and the user gets the app's message with the app's ways on: try again, uninstall
-  anyway, cancel.
+  anyway, cancel. If the uninstall stops after the step ran, the step's `onStopped:` lets the app
+  put back what the step changed.
 - **Updates** (`DragonKitUpdates`) — `DragonUpdater` (Sparkle wrapper) +
   `UpdatesSettingsPane`. `DragonUpdaterConfig` opts an app into Sparkle's gentle scheduled
   reminders and an `onUpdateFoundInBackground` callback (fires only for *scheduled* checks —

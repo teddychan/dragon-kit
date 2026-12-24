@@ -374,11 +374,16 @@ public enum DragonUninstaller {
         Task { @MainActor in
             defer { activity.bundleIDs.remove(config.bundleID) }
             let (goOn, first) = await complete(step, askAboutFailure: askAboutFailure)
-            guard goOn else { return }
+            guard goOn else {
+                await step.onStopped?()
+                return
+            }
             // Checked again, because the step and its message can take minutes, and the answer
             // from before them may no longer hold.
             let decision = preflight()
             guard decision == .proceed else {
+                // Before the message, which can stay open for as long as the user likes.
+                await step.onStopped?()
                 reportBlocked(decision)
                 return
             }

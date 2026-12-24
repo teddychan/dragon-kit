@@ -14,9 +14,19 @@ public struct UninstallStep {
     /// It can run more than once, so it should pick up where the last attempt stopped.
     public let run: @MainActor () async -> UninstallStepFailure?
 
-    public init(checklistItem: String? = nil, run: @escaping @MainActor () async -> UninstallStepFailure?) {
+    /// Puts back what ``run`` changed, because the app stays after all. Called once when the
+    /// uninstall stops after ``run``: the user cancelled, or the app can no longer be uninstalled.
+    /// Never called when the uninstall goes on. ``run`` may have done all, part or none of its work.
+    public let onStopped: (@MainActor () async -> Void)?
+
+    public init(
+        checklistItem: String? = nil,
+        run: @escaping @MainActor () async -> UninstallStepFailure?,
+        onStopped: (@MainActor () async -> Void)? = nil
+    ) {
         self.checklistItem = checklistItem
         self.run = run
+        self.onStopped = onStopped
     }
 }
 
