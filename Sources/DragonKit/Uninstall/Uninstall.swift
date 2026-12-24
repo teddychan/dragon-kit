@@ -38,6 +38,9 @@ public struct UninstallConfig {
     /// so the app names it — but the comparison itself belongs to the kit: build the value with
     /// ``UninstallConfig/caskToken(_:ifBundleIs:actual:)``.
     public let homebrewCask: String?
+    /// Something the app must do before anything is deleted, and that can fail.
+    /// See ``UninstallStep``.
+    public let stepBeforeUninstalling: UninstallStep?
 
     public init(
         appName: String,
@@ -46,7 +49,8 @@ public struct UninstallConfig {
         checklistItems: [String],
         optionalDataToggle: (label: String, paths: [URL])? = nil,
         extraCleanupPaths: [URL] = [],
-        homebrewCask: String? = nil
+        homebrewCask: String? = nil,
+        stepBeforeUninstalling: UninstallStep? = nil
     ) {
         self.appName = appName
         self.bundleID = bundleID
@@ -58,6 +62,14 @@ public struct UninstallConfig {
         self.optionalDataToggle = optionalDataToggle
         self.extraCleanupPaths = extraCleanupPaths
         self.homebrewCask = homebrewCask
+        self.stepBeforeUninstalling = stepBeforeUninstalling
+    }
+}
+
+extension UninstallConfig {
+    /// The lines the user sees: the step's first, because it happens first, then what is deleted.
+    var shownChecklist: [String] {
+        [stepBeforeUninstalling?.checklistItem].compactMap { $0 } + checklistItems
     }
 }
 
@@ -324,13 +336,14 @@ public enum DragonUninstaller {
         recycle: @escaping @MainActor (URL, @escaping @Sendable (String?) -> Void) -> Void,
         scheduleCleanup: @escaping @MainActor ([URL], String?) -> Void,
         reportFailure: @escaping @MainActor (_ appName: String, _ reason: String) -> Void,
-        preflight: @MainActor () -> UninstallPreflight,
-        reportBlocked: @MainActor (UninstallPreflight) -> Void,
+        preflight: @escaping @MainActor () -> UninstallPreflight,
+        reportBlocked: @escaping @MainActor (UninstallPreflight) -> Void,
         // Defaulted rather than threaded through every call site: the only reason it is a
         // parameter at all is that disabling the login item is the *first* destructive step, so
         // "a blocked run does not reach it" is the assertion that proves the gate is genuinely
         // in front of the teardown rather than merely in front of the parts that were injected.
-        setLoginItemEnabled: (Bool) -> Void = LoginItem.setEnabled
+        setLoginItemEnabled: @escaping (Bool) -> Void = LoginItem.setEnabled,
+        askAboutFailure: @escaping @MainActor (UninstallStepFailure) -> UninstallStepChoice = askAboutStepFailure
     ) {
         // First, and before anything that cannot be undone. Every step below this line is keyed
         // on the bundle identity rather than on this bundle's path, so they are only correct
@@ -343,6 +356,48 @@ public enum DragonUninstaller {
             return
         }
 
+        let tearDown = {
+            removeEverything(
+                config: config, deleteOptionalData: deleteOptionalData, onComplete: onComplete,
+                recycle: recycle, scheduleCleanup: scheduleCleanup, reportFailure: reportFailure,
+                setLoginItemEnabled: setLoginItemEnabled
+            )
+        }
+        // Without a step nothing here waits: the teardown happens within this call, as it always has.
+        guard let step = config.stepBeforeUninstalling else {
+            tearDown()
+            return
+        }
+
+        let activity = UninstallActivity.shared
+        guard activity.bundleIDs.insert(config.bundleID).inserted else { return }
+        Task { @MainActor in
+            defer { activity.bundleIDs.remove(config.bundleID) }
+            let (goOn, first) = await complete(step, askAboutFailure: askAboutFailure)
+            guard goOn else { return }
+            // Checked again, because the step and its message can take minutes, and the answer
+            // from before them may no longer hold.
+            let decision = preflight()
+            guard decision == .proceed else {
+                reportBlocked(decision)
+                return
+            }
+            await first?.perform()
+            tearDown()
+        }
+    }
+
+    /// Everything an uninstall deletes, then the Trash move. Only ``run`` may call this, once its
+    /// checks and the app's step are behind it.
+    private static func removeEverything(
+        config: UninstallConfig,
+        deleteOptionalData: Bool,
+        onComplete: @escaping @MainActor () -> Void,
+        recycle: @escaping @MainActor (URL, @escaping @Sendable (String?) -> Void) -> Void,
+        scheduleCleanup: @escaping @MainActor ([URL], String?) -> Void,
+        reportFailure: @escaping @MainActor (_ appName: String, _ reason: String) -> Void,
+        setLoginItemEnabled: (Bool) -> Void
+    ) {
         setLoginItemEnabled(false)
 
         let fileManager = FileManager.default
@@ -752,7 +807,7 @@ public struct UninstallView: View {
                 .foregroundStyle(.secondary)
 
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(config.checklistItems, id: \.self) { checkRow($0) }
+                ForEach(config.shownChecklist, id: \.self) { checkRow($0) }
             }
 
             Text(L("DragonKit.uninstall.permissionsNote"))
@@ -809,6 +864,10 @@ private struct UninstallPaneView: View {
     let onCancel: (() -> Void)?
     @State private var deleteOptionalData = false
 
+    /// Cancel here only leaves the pane, and the toggle has already been read, so while the step
+    /// runs neither may look as if it could still change anything.
+    private var isBusy: Bool { UninstallActivity.shared.bundleIDs.contains(config.bundleID) }
+
     var body: some View {
         DragonForm {
             DragonSection(LocalizedStringKey(L("DragonKit.uninstall.section"))) {
@@ -819,7 +878,7 @@ private struct UninstallPaneView: View {
                         .foregroundStyle(.secondary)
 
                     VStack(alignment: .leading, spacing: 8) {
-                        ForEach(config.checklistItems, id: \.self) { item in
+                        ForEach(config.shownChecklist, id: \.self) { item in
                             Label {
                                 Text(item)
                             } icon: {
@@ -831,6 +890,7 @@ private struct UninstallPaneView: View {
                     if let toggle = config.optionalDataToggle {
                         Toggle(toggle.label, isOn: $deleteOptionalData)
                             .toggleStyle(.switch)
+                            .disabled(isBusy)
                     }
 
                     Text(L("DragonKit.uninstall.permissionsNote"))
@@ -854,6 +914,7 @@ private struct UninstallPaneView: View {
                         }
                     }
                     .padding(.top, 4)
+                    .disabled(isBusy)
                 }
                 .padding(.vertical, 4)
             }
