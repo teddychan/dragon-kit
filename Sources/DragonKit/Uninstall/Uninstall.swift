@@ -343,7 +343,9 @@ public enum DragonUninstaller {
         // "a blocked run does not reach it" is the assertion that proves the gate is genuinely
         // in front of the teardown rather than merely in front of the parts that were injected.
         setLoginItemEnabled: @escaping (Bool) -> Void = LoginItem.setEnabled,
-        askAboutFailure: @escaping @MainActor (UninstallStepFailure) -> UninstallStepChoice = askAboutStepFailure
+        askAboutFailure: @escaping @MainActor (UninstallStepFailure) async -> UninstallStepChoice = {
+            await askAboutStepFailure($0)
+        }
     ) {
         // First, and before anything that cannot be undone. Every step below this line is keyed
         // on the bundle identity rather than on this bundle's path, so they are only correct

@@ -80,10 +80,10 @@ extension DragonUninstaller {
     /// without the step.
     static func complete(
         _ step: UninstallStep,
-        askAboutFailure: @MainActor (UninstallStepFailure) -> UninstallStepChoice
+        askAboutFailure: @MainActor (UninstallStepFailure) async -> UninstallStepChoice
     ) async -> (goOn: Bool, first: DragonAction?) {
         while let failure = await step.run() {
-            switch askAboutFailure(failure) {
+            switch await askAboutFailure(failure) {
             case .tryAgain: await failure.tryAgain?.perform()
             case .uninstallAnyway: return (true, failure.uninstallAnyway)
             case .cancel: return (false, nil)
@@ -93,12 +93,30 @@ extension DragonUninstaller {
     }
 
     /// Shows the app's message and waits for the user's choice.
-    static func askAboutStepFailure(_ failure: UninstallStepFailure) -> UninstallStepChoice {
+    static func askAboutStepFailure(_ failure: UninstallStepFailure) async -> UninstallStepChoice {
+        await askAboutStepFailure(failure) { alert in
+            // The step takes time, so the user may be in another app by now, and a menu-bar app's
+            // alert would open behind it.
+            NSApp.activate(ignoringOtherApps: true)
+            return alert.runModal()
+        }
+    }
+
+    /// ``askAboutStepFailure(_:)`` with the window passed in, so a test can stand in for it.
+    static func askAboutStepFailure(
+        _ failure: UninstallStepFailure,
+        runModal: @escaping @MainActor (NSAlert) -> NSApplication.ModalResponse
+    ) async -> UninstallStepChoice {
         let (alert, choices) = stepFailureAlert(failure)
-        // The step takes time, so the user may be in another app by now, and a menu-bar app's
-        // alert would open behind it.
-        NSApp.activate(ignoringOtherApps: true)
-        let index = alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+        // Opened from the run loop and not from this task: until a modal window closes, the task
+        // that opened it keeps every other main-actor task waiting.
+        let open: @MainActor () -> NSApplication.ModalResponse = { runModal(alert) }
+        let response = await withCheckedContinuation { continuation in
+            RunLoop.main.perform {
+                continuation.resume(returning: MainActor.assumeIsolated { open() })
+            }
+        }
+        let index = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
         // Anything that isn't one of the buttons must not delete anything.
         return choices.indices.contains(index) ? choices[index] : .cancel
     }

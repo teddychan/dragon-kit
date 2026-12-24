@@ -276,6 +276,33 @@ import Testing
         #expect(DragonUninstaller.stepFailureAlert(failure(tryAgain: false)).choices == [.uninstallAnyway, .cancel])
         #expect(DragonUninstaller.stepFailureAlert(failure(uninstallAnyway: false)).choices == [.tryAgain, .cancel])
     }
+
+    @Test func theUsersClickIsTheChoiceAndAnythingElseCancels() async {
+        func choice(_ response: NSApplication.ModalResponse) async -> UninstallStepChoice {
+            await DragonUninstaller.askAboutStepFailure(failure()) { _ in response }
+        }
+        #expect(await choice(.alertFirstButtonReturn) == .tryAgain)
+        #expect(await choice(.alertSecondButtonReturn) == .uninstallAnyway)
+        #expect(await choice(.alertThirdButtonReturn) == .cancel)
+        #expect(await choice(.abort) == .cancel)
+    }
+
+    /// The message can stay open for minutes, and the app has to keep working behind it. Stands in
+    /// for the window with a run loop of its own, which is what `runModal()` is.
+    @Test func otherMainActorWorkRunsWhileTheMessageIsOpen() async {
+        var otherWorkRan = false
+        var ranWhileOpen = false
+        _ = await DragonUninstaller.askAboutStepFailure(failure()) { _ in
+            Task { @MainActor in otherWorkRan = true }
+            let deadline = Date.now.addingTimeInterval(5)
+            while !otherWorkRan, Date.now < deadline {
+                RunLoop.main.run(mode: .default, before: Date.now.addingTimeInterval(0.01))
+            }
+            ranWhileOpen = otherWorkRan
+            return .cancel
+        }
+        #expect(ranWhileOpen)
+    }
 }
 
 /// The step's line in the Uninstall pane.
