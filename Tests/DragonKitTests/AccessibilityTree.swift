@@ -38,8 +38,13 @@ final class AccessibilityTree {
         host.layoutSubtreeIfNeeded()
     }
 
+    /// While it runs, no other main-actor work can: the wait below is inside a main-actor task.
+    private(set) static var isWaiting = false
+
     var elements: [Element] {
+        Self.isWaiting = true
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        Self.isWaiting = false
         window.contentView?.layoutSubtreeIfNeeded()
         var found: [Element] = []
         func visit(_ object: NSObject, depth: Int) {

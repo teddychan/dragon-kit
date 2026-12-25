@@ -289,18 +289,26 @@ import Testing
 
     /// The message can stay open for minutes, and the app has to keep working behind it. Stands in
     /// for the window with a run loop of its own, which is what `runModal()` is.
+    ///
+    /// Counts turns of the run loop and not seconds, so a busy Mac only makes it slower. Tests share
+    /// the main run loop, so the window can open inside another test's wait, which holds back all
+    /// main-actor work itself. That says nothing about this window, so it is opened again.
     @Test func otherMainActorWorkRunsWhileTheMessageIsOpen() async {
+        var openedInsideAnotherTest = false
         var otherWorkRan = false
         var ranWhileOpen = false
-        _ = await DragonUninstaller.askAboutStepFailure(failure()) { _ in
-            Task { @MainActor in otherWorkRan = true }
-            let deadline = Date.now.addingTimeInterval(5)
-            while !otherWorkRan, Date.now < deadline {
-                RunLoop.main.run(mode: .default, before: Date.now.addingTimeInterval(0.01))
+        repeat {
+            _ = await DragonUninstaller.askAboutStepFailure(failure()) { _ in
+                openedInsideAnotherTest = AccessibilityTree.isWaiting
+                if openedInsideAnotherTest { return .cancel }
+                Task { @MainActor in otherWorkRan = true }
+                for _ in 0..<500 where !otherWorkRan {
+                    RunLoop.main.run(mode: .default, before: Date.now.addingTimeInterval(0.01))
+                }
+                ranWhileOpen = otherWorkRan
+                return .cancel
             }
-            ranWhileOpen = otherWorkRan
-            return .cancel
-        }
+        } while openedInsideAnotherTest
         #expect(ranWhileOpen)
     }
 }
