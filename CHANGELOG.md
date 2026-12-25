@@ -12,6 +12,31 @@ nothing that already worked was taken away.
 
 ---
 
+## 4.7.0 (2026-12-25)
+
+On macOS 27.3 and later, the Permissions page of an app that asks for Accessibility uses the name
+System Settings now has for it: System & App Protection Override. macOS no longer lists the app
+there by itself, so the page shows the four steps to add it and one button that opens System
+Settings. Granted now means access to all apps. Someone who allowed only some apps sees Not granted
+and the steps. On older macOS versions the page is the same as before.
+
+A test build has no update address, and its Updates page now says so: "Test builds don't update."
+
+Apps can use three new things. None of them changes an app that doesn't use it.
+
+- `PermissionFileRow` adds a row to the Permissions page for a file or folder the user has to
+  choose, with its state, a button and an optional second line. Pass the rows as `fileRows:`. The
+  app opens the file window itself.
+- `UninstallStep` runs an app's own work after the user confirms the uninstall and before anything
+  is deleted, for example to hand back a system setting. If it fails, nothing is deleted and the
+  user can try again, uninstall anyway or cancel. If the uninstall stops after the step, `onStopped:`
+  lets the app put things back. Pass the step as `stepBeforeUninstalling:`.
+- `DragonAction` is the button both of them take: a title and what it does.
+
+Upgrading: nothing has to change in an app. An app that checks `AXIsProcessTrusted()` itself should
+ask `DragonPermission.accessibility().isGranted` instead, because on macOS 27.3 the old check is
+also true when only some apps were allowed. Ice 2 3.4.0 is the first app to use all of this.
+
 ## 4.6.0 (2026-12-12)
 
 Turning off "launch at login" now also cancels a request that is still waiting for approval in
