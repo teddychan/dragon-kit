@@ -92,4 +92,15 @@ import Testing
         #expect(tree.says(L("DragonKit.permissions.granted")))
         #expect(!tree.says(L("DragonKit.permission.protectionOverride.step1")))
     }
+
+    /// Someone who allowed only some apps has to be asked again, for all of them.
+    @Test func theRequestIsForAllAppsWhereMacOSTellsThemApart() {
+        let check = DragonPermission.allAppsOptions() as! [String: Any]
+        let request = DragonPermission.allAppsOptions(asksUser: true) as! [String: Any]
+        #expect(check["AXTrustedCheckOptionPrompt"] == nil, "a check never asks the user")
+        #expect(request["AXTrustedCheckOptionPrompt"] as? Bool == true)
+        if #available(macOS 27.3, *) {
+            #expect(check.count == 1 && request.count == 2)
+        }
+    }
 }

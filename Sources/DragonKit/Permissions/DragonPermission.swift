@@ -115,8 +115,14 @@ public extension DragonPermission {
                 URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"),
                 URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"),
             ].compactMap { $0 },
-            check: { isProtectionOverride ? isTrustedForAllApps() : AXIsProcessTrusted() },
+            check: { isProtectionOverride ? AXIsProcessTrustedWithOptions(allAppsOptions()) : AXIsProcessTrusted() },
             request: {
+                if isProtectionOverride {
+                    // For all apps: someone who allowed only some counts as trusted otherwise, and
+                    // macOS wouldn't ask again.
+                    _ = AXIsProcessTrustedWithOptions(allAppsOptions(asksUser: true))
+                    return
+                }
                 // The CFString value of `kAXTrustedCheckOptionPrompt` (using the literal
                 // avoids referencing the non-Sendable global under strict concurrency).
                 _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
@@ -124,22 +130,22 @@ public extension DragonPermission {
         )
     }
 
-    /// On macOS 27.3 `AXIsProcessTrusted()` is also true when only some apps were allowed.
+    /// The options that ask about every app. On macOS 27.3 `AXIsProcessTrusted()` is also true when
+    /// only some apps were allowed.
     ///
     /// The two constants are looked up by name, because an older SDK, which CI builds with, doesn't
-    /// declare them.
-    private static func isTrustedForAllApps() -> Bool {
-        func constant(_ name: String) -> CFString? {
+    /// declare them. On a system without them the answer is that of `AXIsProcessTrusted()`.
+    internal static func allAppsOptions(asksUser: Bool = false) -> CFDictionary {
+        func constant(_ name: String) -> String? {
             dlsym(UnsafeMutableRawPointer(bitPattern: -2), name)?
-                .assumingMemoryBound(to: CFString?.self).pointee
+                .assumingMemoryBound(to: CFString?.self).pointee as String?
         }
-        guard
-            let target = constant("kAXTrustedCheckOptionTargetBundleIdentifier"),
-            let allApps = constant("kAXTrustedCheckTargetAllApplications")
-        else {
-            return AXIsProcessTrusted()
+        var options: [String: Any] = asksUser ? ["AXTrustedCheckOptionPrompt": true] : [:]
+        if let target = constant("kAXTrustedCheckOptionTargetBundleIdentifier"),
+           let allApps = constant("kAXTrustedCheckTargetAllApplications") {
+            options[target] = allApps
         }
-        return AXIsProcessTrustedWithOptions([target: allApps] as CFDictionary)
+        return options as CFDictionary
     }
 
     /// Screen Recording — required to capture the contents of the screen.
