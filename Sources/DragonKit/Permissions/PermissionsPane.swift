@@ -72,6 +72,7 @@ private struct PermissionsPaneView: View {
             ForEach(permissions) { permission in
                 DragonSection(LocalizedStringKey(L(permission.title))) {
                     statusRow(permission)
+                    if !permission.steps.isEmpty, statuses[permission.id] != true { stepsRow(permission) }
                     actionRow(permission)
                 }
             }
@@ -149,8 +150,41 @@ private struct PermissionsPaneView: View {
         .accessibilityHint(Text(verbatim: subject))
     }
 
+    private func stepsRow(_ permission: DragonPermission) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(permission.steps.enumerated()), id: \.offset) { index, step in
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(verbatim: "\(index + 1).")
+                        .monospacedDigit()
+                    Text(verbatim: String(format: L(step), Self.appName))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    /// The name the user looks for in System Settings.
+    private static var appName: String {
+        let info = Bundle.main.infoDictionary
+        return info?["CFBundleDisplayName"] as? String ?? info?["CFBundleName"] as? String
+            ?? ProcessInfo.processInfo.processName
+    }
+
     @ViewBuilder
     private func actionRow(_ permission: DragonPermission) -> some View {
+        if !permission.steps.isEmpty {
+            // The request too: macOS then offers the app by name behind the + button for a while.
+            Button(L("DragonKit.permissions.openSettings")) {
+                if statuses[permission.id] == true { permission.openSettings() } else { permission.performRequest() }
+                refreshStatuses()
+            }
+        } else {
+            requestAndSettings(permission)
+        }
+    }
+
+    private func requestAndSettings(_ permission: DragonPermission) -> some View {
         HStack {
             if permission.canRequest {
                 Button(L("DragonKit.permissions.request")) {

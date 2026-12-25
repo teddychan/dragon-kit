@@ -127,7 +127,7 @@ public final class DragonUpdater: ObservableObject {
     private var userDriver: DragonUpdaterUserDriver?
     private let config: DragonUpdaterConfig
     /// Whether this build may run Sparkle at all; false for a local Debug build.
-    private let updatingIsAllowed: Bool
+    let updatingIsAllowed: Bool
     /// Retained for the updater's lifetime — Sparkle holds the delegate weakly.
     private var driverDelegate: DragonUserDriverDelegate?
     /// Retained so the KVO registration lives as long as the updater does; releasing it
@@ -300,6 +300,12 @@ private struct UpdatesPaneView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                }
+            }
+            if !updater.updatingIsAllowed {
+                DragonSection {
+                    Text(L("DragonKit.updates.testBuild"))
+                        .foregroundStyle(.secondary)
                 }
             }
         }

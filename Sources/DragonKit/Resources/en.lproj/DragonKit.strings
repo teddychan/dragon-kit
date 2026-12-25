@@ -32,6 +32,11 @@
 "DragonKit.permissions.refreshHint" = "Re-checks the permission statuses above.";
 "DragonKit.permission.accessibility.title" = "Accessibility";
 "DragonKit.permission.accessibility.detail" = "Observe and control other apps' interface elements.";
+"DragonKit.permission.protectionOverride.title" = "System & App Protection Override";
+"DragonKit.permission.protectionOverride.step1" = "In System Settings, click +.";
+"DragonKit.permission.protectionOverride.step2" = "Choose %@.";
+"DragonKit.permission.protectionOverride.step3" = "Click Override System Protections and confirm.";
+"DragonKit.permission.protectionOverride.step4" = "Come back here.";
 "DragonKit.permission.screenRecording.title" = "Screen Recording";
 "DragonKit.permission.screenRecording.detail" = "Capture the contents of the screen.";
 
@@ -72,6 +77,7 @@
 "DragonKit.updates.checkNow" = "Check for Updates…";
 "DragonKit.updates.checkNowTitle" = "Check for updates now";
 "DragonKit.updates.lastChecked" = "Last checked";
+"DragonKit.updates.testBuild" = "Test builds don’t update.";
 "DragonKit.updates.never" = "Never";
 
 "DragonKit.whatsNew.kind.added" = "Added";

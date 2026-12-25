@@ -32,6 +32,11 @@
 "DragonKit.permissions.refreshHint" = "위의 권한 상태를 다시 확인합니다.";
 "DragonKit.permission.accessibility.title" = "손쉬운 사용";
 "DragonKit.permission.accessibility.detail" = "다른 앱의 인터페이스 요소를 관찰하고 제어합니다.";
+"DragonKit.permission.protectionOverride.title" = "시스템 및 앱 보호 기능 오버라이드";
+"DragonKit.permission.protectionOverride.step1" = "시스템 설정에서 +를 클릭합니다.";
+"DragonKit.permission.protectionOverride.step2" = "%@ 앱을 선택합니다.";
+"DragonKit.permission.protectionOverride.step3" = "‘시스템 보호 기능 오버라이드’를 클릭하고 확인합니다.";
+"DragonKit.permission.protectionOverride.step4" = "이 화면으로 돌아옵니다.";
 "DragonKit.permission.screenRecording.title" = "화면 기록";
 "DragonKit.permission.screenRecording.detail" = "화면의 내용을 캡처합니다.";
 
@@ -72,6 +77,7 @@
 "DragonKit.updates.checkNow" = "업데이트 확인…";
 "DragonKit.updates.checkNowTitle" = "지금 업데이트 확인";
 "DragonKit.updates.lastChecked" = "마지막 확인";
+"DragonKit.updates.testBuild" = "테스트 빌드는 업데이트되지 않습니다.";
 "DragonKit.updates.never" = "없음";
 
 "DragonKit.whatsNew.kind.added" = "추가";

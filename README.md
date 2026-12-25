@@ -61,6 +61,9 @@ Modules:
   Settings, so polling in the background was pure TCC traffic nobody was looking at). The two
   kit factories supply localization keys, so their titles and details render in all 7
   languages; an app-supplied literal still works, because `L()` falls back to the key.
+  On macOS 27.3 and later `.accessibility()` uses the page's new name, System & App Protection
+  Override, and shows one button and the steps, because the user adds the app there with **+**. It
+  counts as granted only for all apps, not for some.
   An app that needs a file from the user adds `PermissionFileRow`s through `fileRows:`: title,
   line, state, a button and an optional second line. The kit opens no file window and knows no
   path; the app does that in the button's `DragonAction`.

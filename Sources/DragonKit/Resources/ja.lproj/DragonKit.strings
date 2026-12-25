@@ -32,6 +32,11 @@
 "DragonKit.permissions.refreshHint" = "上のアクセス権の状態を再確認します。";
 "DragonKit.permission.accessibility.title" = "アクセシビリティ";
 "DragonKit.permission.accessibility.detail" = "ほかのアプリのインターフェイス要素を観察し、操作します。";
+"DragonKit.permission.protectionOverride.title" = "システムとアプリの保護の上書き";
+"DragonKit.permission.protectionOverride.step1" = "システム設定で「+」をクリックします。";
+"DragonKit.permission.protectionOverride.step2" = "%@を選択します。";
+"DragonKit.permission.protectionOverride.step3" = "「システム保護を上書き」をクリックして確認します。";
+"DragonKit.permission.protectionOverride.step4" = "この画面に戻ります。";
 "DragonKit.permission.screenRecording.title" = "画面収録";
 "DragonKit.permission.screenRecording.detail" = "画面の内容をキャプチャします。";
 
@@ -72,6 +77,7 @@
 "DragonKit.updates.checkNow" = "アップデートを確認…";
 "DragonKit.updates.checkNowTitle" = "今すぐアップデートを確認";
 "DragonKit.updates.lastChecked" = "最終確認";
+"DragonKit.updates.testBuild" = "テスト版はアップデートされません。";
 "DragonKit.updates.never" = "なし";
 
 "DragonKit.whatsNew.kind.added" = "追加";

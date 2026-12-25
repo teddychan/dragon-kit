@@ -32,6 +32,11 @@
 "DragonKit.permissions.refreshHint" = "Заново проверяет состояние разрешений выше.";
 "DragonKit.permission.accessibility.title" = "Универсальный доступ";
 "DragonKit.permission.accessibility.detail" = "Отслеживать элементы интерфейса других приложений и управлять ими.";
+"DragonKit.permission.protectionOverride.title" = "Обход защиты системы и приложений";
+"DragonKit.permission.protectionOverride.step1" = "В Системных настройках нажмите «+».";
+"DragonKit.permission.protectionOverride.step2" = "Выберите %@.";
+"DragonKit.permission.protectionOverride.step3" = "Нажмите «Обойти защиту системы» и подтвердите.";
+"DragonKit.permission.protectionOverride.step4" = "Вернитесь сюда.";
 "DragonKit.permission.screenRecording.title" = "Запись экрана";
 "DragonKit.permission.screenRecording.detail" = "Захватывать содержимое экрана.";
 
@@ -72,6 +77,7 @@
 "DragonKit.updates.checkNow" = "Проверить обновления…";
 "DragonKit.updates.checkNowTitle" = "Проверить наличие обновлений сейчас";
 "DragonKit.updates.lastChecked" = "Последняя проверка";
+"DragonKit.updates.testBuild" = "Тестовые сборки не обновляются.";
 "DragonKit.updates.never" = "Никогда";
 
 "DragonKit.whatsNew.kind.added" = "Добавлено";

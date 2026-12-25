@@ -1,3 +1,4 @@
+import SwiftUI
 import Testing
 @testable import DragonKit
 
@@ -53,5 +54,42 @@ import Testing
 
         accessibilityGranted = true
         #expect(PermissionsPane.currentStatuses(of: [a, b]) == ["a": true, "b": true])
+    }
+
+    // MARK: macOS 27.3: System & App Protection Override
+
+    private func pane(isProtectionOverride: Bool) -> AccessibilityTree {
+        let permission = DragonPermission.accessibility(isRequired: true, isProtectionOverride: isProtectionOverride)
+        // The Mac's own answer must not decide what the test sees.
+        return AccessibilityTree(PermissionsPane(permissions: [DragonPermission(
+            id: permission.id, title: permission.title, details: permission.details, steps: permission.steps,
+            isRequired: true, settingsURLs: [], check: { false }, request: {}
+        )]))
+    }
+
+    @Test func theOverrideHasOneButtonAndTheSteps() {
+        let tree = pane(isProtectionOverride: true)
+        #expect(tree.says(L("DragonKit.permission.protectionOverride.title")))
+        #expect(tree.buttons(titled: L("DragonKit.permissions.openSettings")).count == 1)
+        #expect(tree.buttons(titled: L("DragonKit.permissions.request")).isEmpty)
+        #expect(tree.says(L("DragonKit.permission.protectionOverride.step1")))
+        #expect(tree.says(L("DragonKit.permission.protectionOverride.step3")))
+        #expect(!tree.texts.contains { $0.contains("%@") })
+    }
+
+    @Test func olderSystemsKeepRequestAndNoSteps() {
+        let tree = pane(isProtectionOverride: false)
+        #expect(tree.says(L("DragonKit.permission.accessibility.title")))
+        #expect(!tree.buttons(titled: L("DragonKit.permissions.request")).isEmpty)
+        #expect(!tree.says(L("DragonKit.permission.protectionOverride.step1")))
+    }
+
+    @Test func theStepsGoOnceTheOverrideIsGiven() {
+        let tree = AccessibilityTree(PermissionsPane(permissions: [DragonPermission(
+            id: "a", title: "A", details: [], steps: ["DragonKit.permission.protectionOverride.step1"],
+            isRequired: true, settingsURLs: [], check: { true }, request: {}
+        )]))
+        #expect(tree.says(L("DragonKit.permissions.granted")))
+        #expect(!tree.says(L("DragonKit.permission.protectionOverride.step1")))
     }
 }

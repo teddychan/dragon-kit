@@ -32,6 +32,11 @@
 "DragonKit.permissions.refreshHint" = "重新檢查上方的權限狀態。";
 "DragonKit.permission.accessibility.title" = "輔助使用";
 "DragonKit.permission.accessibility.detail" = "觀察並控制其他 App 的介面元件。";
+"DragonKit.permission.protectionOverride.title" = "覆蓋系統與App防護";
+"DragonKit.permission.protectionOverride.step1" = "在「系統設定」中，按一下「+」。";
+"DragonKit.permission.protectionOverride.step2" = "選擇 %@。";
+"DragonKit.permission.protectionOverride.step3" = "按一下「覆蓋系統防護」並確認。";
+"DragonKit.permission.protectionOverride.step4" = "回到這裡。";
 "DragonKit.permission.screenRecording.title" = "螢幕錄製";
 "DragonKit.permission.screenRecording.detail" = "擷取螢幕上的內容。";
 
@@ -72,6 +77,7 @@
 "DragonKit.updates.checkNow" = "檢查更新…";
 "DragonKit.updates.checkNowTitle" = "立即檢查更新";
 "DragonKit.updates.lastChecked" = "上次檢查";
+"DragonKit.updates.testBuild" = "測試版本不會更新。";
 "DragonKit.updates.never" = "從不";
 
 "DragonKit.whatsNew.kind.added" = "新增";

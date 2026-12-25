@@ -24,11 +24,15 @@ public final class DragonPermission: Identifiable {
     public let details: [String]
     public let isRequired: Bool
     public let mayRequireRelaunch: Bool
+    /// What the user does in System Settings, for a permission macOS doesn't list the app under by
+    /// itself: localization keys, each with an optional `%@` for the app's name. The pane shows them
+    /// while the permission is missing, with one button in place of two.
+    let steps: [String]
     private let settingsURLs: [URL]
     private let check: () -> Bool
     private let request: (() -> Void)?
 
-    public init(
+    public convenience init(
         id: String,
         title: String,
         details: [String] = [],
@@ -38,9 +42,27 @@ public final class DragonPermission: Identifiable {
         check: @escaping () -> Bool,
         request: (() -> Void)? = nil
     ) {
+        self.init(
+            id: id, title: title, details: details, steps: [], isRequired: isRequired,
+            mayRequireRelaunch: mayRequireRelaunch, settingsURLs: settingsURLs, check: check, request: request
+        )
+    }
+
+    init(
+        id: String,
+        title: String,
+        details: [String],
+        steps: [String],
+        isRequired: Bool,
+        mayRequireRelaunch: Bool = false,
+        settingsURLs: [URL],
+        check: @escaping () -> Bool,
+        request: (() -> Void)?
+    ) {
         self.id = id
         self.title = title
         self.details = details
+        self.steps = steps
         self.isRequired = isRequired
         self.mayRequireRelaunch = mayRequireRelaunch
         self.settingsURLs = settingsURLs
@@ -69,23 +91,55 @@ public final class DragonPermission: Identifiable {
 public extension DragonPermission {
     /// Accessibility (AX) — required to observe and control other apps' interface elements.
     /// Title and detail are kit-owned localization keys (see ``DragonPermission/details``).
+    ///
+    /// From macOS 27.3 on System Settings calls it System & App Protection Override. The user adds
+    /// the app there with the + button, and can allow it all apps or only some. ``isGranted`` is
+    /// true only for all of them.
     static func accessibility(isRequired: Bool = true) -> DragonPermission {
+        if #available(macOS 27.3, *) {
+            return accessibility(isRequired: isRequired, isProtectionOverride: true)
+        }
+        return accessibility(isRequired: isRequired, isProtectionOverride: false)
+    }
+
+    internal static func accessibility(isRequired: Bool, isProtectionOverride: Bool) -> DragonPermission {
         DragonPermission(
             id: "accessibility",
-            title: "DragonKit.permission.accessibility.title",
+            title: isProtectionOverride
+                ? "DragonKit.permission.protectionOverride.title" : "DragonKit.permission.accessibility.title",
             details: ["DragonKit.permission.accessibility.detail"],
+            steps: isProtectionOverride
+                ? (1...4).map { "DragonKit.permission.protectionOverride.step\($0)" } : [],
             isRequired: isRequired,
             settingsURLs: [
                 URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"),
                 URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"),
             ].compactMap { $0 },
-            check: { AXIsProcessTrusted() },
+            check: { isProtectionOverride ? isTrustedForAllApps() : AXIsProcessTrusted() },
             request: {
                 // The CFString value of `kAXTrustedCheckOptionPrompt` (using the literal
                 // avoids referencing the non-Sendable global under strict concurrency).
                 _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
             }
         )
+    }
+
+    /// On macOS 27.3 `AXIsProcessTrusted()` is also true when only some apps were allowed.
+    ///
+    /// The two constants are looked up by name, because an older SDK, which CI builds with, doesn't
+    /// declare them.
+    private static func isTrustedForAllApps() -> Bool {
+        func constant(_ name: String) -> CFString? {
+            dlsym(UnsafeMutableRawPointer(bitPattern: -2), name)?
+                .assumingMemoryBound(to: CFString?.self).pointee
+        }
+        guard
+            let target = constant("kAXTrustedCheckOptionTargetBundleIdentifier"),
+            let allApps = constant("kAXTrustedCheckTargetAllApplications")
+        else {
+            return AXIsProcessTrusted()
+        }
+        return AXIsProcessTrustedWithOptions([target: allApps] as CFDictionary)
     }
 
     /// Screen Recording — required to capture the contents of the screen.
